@@ -2,28 +2,33 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Osmanoğlu">
 <title>Osmanoğlu</title>
 <style>
-:root{color-scheme:light dark;--bg:#eef0f2;--card:#fff;--ink:#17222d;--line:#cfd5db;--acc:#1f4e79;--on:#fff}
-@media(prefers-color-scheme:dark){:root{--bg:#11171d;--card:#1b242d;--ink:#e8edf2;--line:#33414e;--acc:#8cbbe8;--on:#0e1a26}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
-main{max-width:700px;margin:auto;padding:14px}
-h1{font-size:1.25rem;border-bottom:4px double var(--acc);padding-bottom:8px}
-nav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
-button,input,select,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px}
-.p,[aria-current]{background:var(--acc);color:var(--on)}
-form{display:grid;gap:8px;margin-bottom:14px}
-.r{background:var(--card);border-bottom:1px solid var(--line);padding:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.r div{flex:1;min-width:170px}small{display:block;opacity:.7}
+:root{color-scheme:light dark;--bg:#eef1f6;--card:#fff;--ink:#12233d;--line:#d5dce8;--acc:#143a66;--on:#fff;--or:#f28c1b;--ok:#1d8a4e;--warn:#b98500;--bad:#c93434}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1522;--card:#17233a;--ink:#e9eef7;--line:#2c3c58;--acc:#2a5d99}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 system-ui,sans-serif}
+header{background:var(--acc);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 14px;border-bottom:5px solid var(--or);font-size:1.3rem;font-weight:800}
+main{max-width:700px;margin:auto;padding:14px 14px 110px}h2,h3{margin:14px 0 8px}
+button,input,select,textarea,.btn{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;text-decoration:none;text-align:center}
+.p{background:var(--or);border-color:var(--or);color:#1a1205;font-weight:700}
+form{display:grid;gap:8px;margin-bottom:14px}summary{padding:10px 0;font-weight:700}
+.r{background:var(--card);border-radius:12px;border-left:6px solid var(--line);padding:12px;margin-bottom:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.r>div,.r>details{flex:1;min-width:170px}small{display:block;opacity:.75}
+.ok{border-left-color:var(--ok)}.warn{border-left-color:var(--warn)}.bad{border-left-color:var(--bad)}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}.g button{padding:18px 8px;font-size:2rem}.g span{display:block;font-size:1rem;font-weight:700}.g b{display:block;font-size:1.2rem}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+nav button{flex:1;border:0;padding:4px;font-size:.8rem}nav i{display:block;font-style:normal;font-size:1.4rem}nav [aria-current]{background:var(--acc);color:var(--on)}
+#sheet:not(:empty){position:fixed;inset:0;background:#0008;display:flex;align-items:flex-end;z-index:5}#sheet>form{width:100%;margin:0;background:var(--bg);padding:20px 16px calc(20px + env(safe-area-inset-bottom));border-radius:18px 18px 0 0}
 pre{white-space:pre-wrap;background:var(--card);padding:12px}
+@media print{body *{visibility:hidden}pre{visibility:visible;position:absolute;top:0;left:0;color:#000;background:#fff}}
 </style>
 </head>
 <body>
-<main><h1>Osmanoğlu Asansör</h1><p id="msg">Yükleniyor…</p><nav id="nav"></nav><div id="view"></div></main>
+<header>Osmanoğlu Asansör</header><main><p id="msg" role="status">Yükleniyor…</p><div id="view"></div></main><nav id="nav" hidden></nav><div id="sheet"></div>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -33,9 +38,9 @@ const auth=getAuth(app),db=getFirestore(app),OWNER="osmanogluasansor@gmail.com";
 const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const tl=n=>(+n||0).toLocaleString("tr-TR")+" TL";
 const when=r=>r.zaman?r.zaman.toDate().toLocaleString("tr-TR",{dateStyle:"short",timeStyle:"short"}):"";
-let me=null,D={},tab="bakim",month=new Date().toLocaleDateString("sv").slice(0,7),edit=null,quote="",stops=[];
+let me=null,D={},tab="ana",month=new Date().toLocaleDateString("sv").slice(0,7),edit=null,quote="",stops=[];
 const list=c=>Object.entries(D[c]||{}).map(([id,d])=>({...d,id}));
-const own=()=>me.rol==="sahip",office=()=>own()||me.rol==="ofis",money=()=>own()||(me.rol==="ofis"&&me.tahsilat);
+const own=()=>me.rol==="sahip",office=()=>own()||me.rol==="ofis"||me.rol==="yetkili",money=()=>own()||me.rol==="yetkili"||(me.rol==="ofis"&&me.tahsilat);
 const name=id=>D.musteriler?.[id]?.ad||"Silinmiş müşteri";
 const stamp=o=>({...o,kim:me.ad,zaman:serverTimestamp()});
 const say=t=>$("#msg").textContent=t;
@@ -45,21 +50,32 @@ const debt=c=>(+D.ucretler?.[c]?.devir||0)+list("bakimlar").filter(b=>b.m===c).r
 const inp=(n,p,v="",t="text",req="")=>`<input name="${n}" placeholder="${p}" aria-label="${p}" value="${esc(v)}" type="${t}" ${req} ${t==="number"?'step="any" min="0"':""}>`;
 const pick=()=>`<select name="m" required><option value="">Müşteri seçin</option>${list("musteriler").sort((a,b)=>a.ad.localeCompare(b.ad,"tr")).map(c=>`<option value="${c.id}">${esc(c.ad)}</option>`).join("")}</select>`;
 const del=(c,id)=>own()?`<button data-del="${c}/${id}">Sil</button>`:"";
+const now=()=>new Date().toLocaleDateString("sv").slice(0,7);
+const sorted=()=>list("musteriler").sort((a,b)=>a.ad.localeCompare(b.ad,"tr"));
+const wa=c=>{let n=String(c.tel||"").replace(/\D/g,"").replace(/^(90|0)/,"");const t=`Sayın ${c.ad}, asansör bakım ödemenizde ${tl(debt(c.id))} bakiye görünmektedir. Bilginize sunarız. Osmanoğlu Asansör 0532 735 11 17`;return n&&money()&&debt(c.id)>0?`<a class="btn" target="_blank" href="https://wa.me/90${n}?text=${encodeURIComponent(t)}">💬 Hatırlat</a>`:""};
+const state=c=>{const d=debt(c.id);return d<=0?["ok","Borcu yok"]:d>fee(c.id,now())?["bad","Gecikmiş"]:["warn","Bekliyor"]};
+const tile=(k,i,t,n="")=>`<button data-tab="${k}">${i}<span>${t}</span><b>${n}</b></button>`;
+const hist=id=>[...list("bakimlar").filter(b=>b.m===id).map(b=>[b,"🔧 Bakım "+b.ay]),...list("arizalar").filter(a=>a.m===id).map(a=>[a,"⚠️ "+a.not+(a.bitti?" (giderildi)":" (açık)")])].sort((a,b)=>(b[0].zaman?.seconds||0)-(a[0].zaman?.seconds||0)).map(([r,t])=>`<small>${esc(t)}, ${esc(r.kim)}, ${when(r)}</small>`).join("")||"<small>Kayıt yok</small>";
+const bakimRows=wait=>sorted().map(c=>{const m=wait?now():month,b=D.bakimlar?.[c.id+"_"+m];if(wait&&b)return"";return `<div class="r ${b?"ok":"warn"}"><div><b>${esc(c.ad)}</b><small>${b?"Yapıldı: "+esc(b.kim)+", "+when(b):esc(c.adres)||"Bekliyor"}</small></div>${b?del("bakimlar",c.id+"_"+m):`<button class="p" data-bakim="${c.id}" data-ay="${m}">Bakım yapıldı</button>`}</div>`}).join("");
+const arizaRows=open=>list("arizalar").filter(a=>!open||!a.bitti).sort((a,b)=>a.bitti-b.bitti).map(a=>`<div class="r ${a.bitti?"ok":"bad"}"><div><b>${esc(name(a.m))}</b><small>${esc(a.not)}</small><small>Açan: ${esc(a.acan)}. Son işlem: ${esc(a.kim)}, ${when(a)}</small></div><button data-fix="${a.id}">${a.bitti?"Yeniden aç":"Giderildi"}</button>${del("arizalar",a.id)}</div>`).join("");
 const views={
-bakim:()=>`<input type="month" id="month" value="${month}">`+list("musteriler").map(c=>{const b=D.bakimlar?.[c.id+"_"+month];return `<div class="r"><div><b>${esc(c.ad)}</b><small>${b?"Yapıldı: "+esc(b.kim)+", "+when(b):"Bekliyor"}</small></div>${b?del("bakimlar",b.m+"_"+month):`<button class="p" data-bakim="${c.id}">Bakım yapıldı</button>`}</div>`}).join(""),
-ariza:()=>`<form data-f="ariza">${pick()}${inp("not","Arıza açıklaması","","text","required")}<button class="p">Arıza kaydet</button></form>`+list("arizalar").sort((a,b)=>a.bitti-b.bitti).map(a=>`<div class="r"><div><b>${esc(name(a.m))}</b><small>${esc(a.not)}</small><small>${a.bitti?"Giderildi":"Açık"}. Açan: ${esc(a.acan)}. Son işlem: ${esc(a.kim)}, ${when(a)}</small></div><button data-fix="${a.id}">${a.bitti?"Yeniden aç":"Giderildi"}</button>${del("arizalar",a.id)}</div>`).join(""),
-musteri:()=>{const c=D.musteriler?.[edit]||{},u=D.ucretler?.[edit]||{};return (office()?`<form data-f="musteri">${inp("ad","Bina / müşteri adı",c.ad,"text","required")}${inp("tel","Telefon",c.tel,"tel")}${inp("adres","Adres",c.adres)}${money()?inp("ucret","Aylık bakım ücreti",edit?fee(edit,month):"","number")+inp("devir","Önceki borç",u.devir,"number"):""}<button class="p">${edit?"Değişikliği kaydet":"Müşteri ekle"}</button></form>`:"")+list("musteriler").map(c=>`<div class="r"><div><b>${esc(c.ad)}</b><small><a href="tel:${esc(c.tel)}">${esc(c.tel)}</a> ${esc(c.adres)}</small></div>${office()?`<button data-edit="${c.id}">Düzenle</button>`:""}${del("musteriler",c.id)}</div>`).join("")},
-tahsilat:()=>`<form data-f="odeme">${pick()}${inp("tutar","Alınan tutar (TL)","","number","required")}<button class="p">Aldığım parayı kaydet</button></form>`+(money()?list("musteriler").map(c=>`<div class="r"><div>${esc(c.ad)}</div><b>${tl(debt(c.id))}</b></div>`).join("")+"<h3>Ödemeler</h3>"+list("odemeler").sort((a,b)=>(b.zaman?.seconds||0)-(a.zaman?.seconds||0)).map(o=>`<div class="r"><div>${esc(name(o.m))}: ${tl(o.tutar)}<small>${esc(o.kim)}, ${when(o)}${o.onay?"":" · onay bekliyor"}</small></div>${own()&&!o.onay?`<button class="p" data-ok="${o.id}">Onayla</button>`:""}${del("odemeler",o.id)}</div>`).join(""):""),
-teklif:()=>`<form data-f="teklif">${inp("kime","Kime","","text","required")}<textarea name="kalem" rows="4" required placeholder="Her satıra: açıklama = fiyat"></textarea>${inp("kdv","KDV %",20,"number","required")}<button class="p">Teklif oluştur</button></form>`+(quote?`<pre>${esc(quote)}</pre><button data-share>Paylaş / kopyala</button>`:"")+list("teklifler").map(t=>`<div class="r"><div>${esc(t.kime)}<small>${esc(t.kim)}, ${when(t)}</small></div><button data-open="${t.id}">Aç</button>${del("teklifler",t.id)}</div>`).join(""),
-ekip:()=>list("users").map(u=>`<form data-f="rol" data-id="${u.id}"><b>${esc(u.eposta)}</b>${inp("ad","Adı soyadı",u.ad,"text","required")}<select name="rol">${["bekliyor","teknisyen","ofis"].map(r=>`<option ${u.rol===r?"selected":""}>${r}</option>`).join("")}</select><label><input type="checkbox" name="tahsilat" ${u.tahsilat?"checked":""}> Ofis ise tahsilatı görsün</label><button class="p">Kaydet</button></form>`).join("")+`<button data-backup>Yedek indir</button>`
+ana:()=>{const bek=list("musteriler").filter(c=>!D.bakimlar?.[c.id+"_"+now()]).length,ar=list("arizalar").filter(a=>!a.bitti).length,on=list("odemeler").filter(o=>!o.onay).length;
+return `<div class="g">${tile("isler","🔧","Bekleyen bakım",bek)}${tile("isler","⚠️","Açık arıza",ar)}${money()?tile("odeme","💰","Toplam alacak",tl(list("musteriler").reduce((a,c)=>a+Math.max(0,debt(c.id)),0))):""}${own()?tile("odeme","✅","Onay bekleyen",on):""}${tile("musteri","🏢","Müşteriler")}${office()?tile("teklif","📄","Teklif"):""}${own()?tile("ekip","👷","Çalışanlar"):""}</div>${ar?"<h3>Açık arızalar</h3>"+arizaRows(true):""}<h3>Bu ay bekleyen bakımlar</h3>${bakimRows(true)||"<p>Bekleyen bakım yok.</p>"}`},
+isler:()=>`<details><summary>➕ Yeni arıza kaydı</summary><form data-f="ariza">${pick()}${inp("not","Arıza açıklaması","","text","required")}<button class="p">Arızayı kaydet</button></form></details>${arizaRows()}<h3>Aylık bakım</h3><input type="month" id="month" value="${month}">`+bakimRows(),
+musteri:()=>{const c=D.musteriler?.[edit]||{},u=D.ucretler?.[edit]||{};return (office()?`<details ${edit?"open":""}><summary>${edit?"Müşteriyi düzenle":"➕ Yeni müşteri"}</summary><form data-f="musteri">${inp("ad","Bina / müşteri adı",c.ad,"text","required")}${inp("tel","Telefon",c.tel,"tel")}${inp("adres","Adres",c.adres)}${money()?inp("ucret","Aylık bakım ücreti",edit?fee(edit,month):"","number")+inp("devir","Önceki borç",u.devir,"number"):""}<button class="p">Kaydet</button></form></details>`:"")+`<input id="ara" placeholder="🔍 Müşteri ara" aria-label="Müşteri ara">`+sorted().map(c=>`<div class="r card ${money()?state(c)[0]:""}"><div><b>${esc(c.ad)}</b><small>${esc(c.adres)}</small>${money()?`<small>${state(c)[1]}: ${tl(debt(c.id))}</small>`:""}</div>${c.tel?`<a class="btn" href="tel:${esc(c.tel)}">📞 Ara</a>`:""}${c.adres?`<a class="btn" target="_blank" href="https://maps.apple.com/?q=${encodeURIComponent(c.adres)}">📍 Yol</a>`:""}${wa(c)}<button data-pay="${c.id}">💰 Para aldım</button>${office()?`<button data-edit="${c.id}">Düzenle</button>`:""}${del("musteriler",c.id)}<details style="flex-basis:100%"><summary>Geçmiş</summary>${hist(c.id)}</details></div>`).join("")},
+odeme:()=>money()?"<h3>Aylık ödemeler</h3>"+sorted().sort((a,b)=>debt(b.id)-debt(a.id)).map(c=>`<div class="r ${state(c)[0]}"><div><b>${esc(c.ad)}</b><small>${state(c)[1]}: ${tl(debt(c.id))}</small></div>${wa(c)}<button class="p" data-pay="${c.id}">Ödeme al</button></div>`).join("")+"<h3>Alınan ödemeler</h3>"+list("odemeler").sort((a,b)=>(a.onay-b.onay)||(b.zaman?.seconds||0)-(a.zaman?.seconds||0)).map(o=>`<div class="r ${o.onay?"ok":"warn"}"><div>${esc(name(o.m))}: <b>${tl(o.tutar)}</b><small>${esc(o.yol)} ${esc(o.kim)}, ${when(o)}${o.onay?"":", onay bekliyor"}</small></div>${own()&&!o.onay?`<button class="p" data-ok="${o.id}">Onayla</button>`:""}${del("odemeler",o.id)}</div>`).join(""):"<p>Para aldıysanız Müşteriler ekranında “Para aldım” düğmesine basın.</p>",
+teklif:()=>`<form data-f="teklif">${inp("kime","Kime","","text","required")}<textarea name="kalem" rows="4" required placeholder="Her satıra: açıklama = fiyat"></textarea>${inp("kdv","KDV %",20,"number","required")}<button class="p">Teklif oluştur</button></form>`+(quote?`<pre>${esc(quote)}</pre><button data-share>Paylaş / kopyala</button> <button data-print>PDF / Yazdır</button>`:"")+list("teklifler").map(t=>`<div class="r"><div>${esc(t.kime)}<small>${esc(t.kim)}, ${when(t)}</small></div><button data-open="${t.id}">Aç</button>${del("teklifler",t.id)}</div>`).join(""),
+ekip:()=>list("users").map(u=>`<form data-f="rol" data-id="${u.id}"><b>${esc(u.eposta)}</b>${inp("ad","Adı soyadı",u.ad,"text","required")}<select name="rol">${["bekliyor","teknisyen","ofis","yetkili"].map(r=>`<option ${u.rol===r?"selected":""}>${r}</option>`).join("")}</select><label><input type="checkbox" name="tahsilat" ${u.tahsilat?"checked":""}> Ofis ise tahsilatı görsün</label><button class="p">Kaydet</button></form>`).join("")+`<button data-backup>Yedek indir</button>`
 };
 function render(){
-  const T={bakim:"Bakım",ariza:"Arıza",musteri:"Müşteriler",tahsilat:"Tahsilat",...(office()&&{teklif:"Teklif"}),...(own()&&{ekip:"Çalışanlar"})};
-  $("#nav").innerHTML=Object.entries(T).map(([k,v])=>`<button data-tab="${k}" ${k===tab?'aria-current="page"':""}>${v}</button>`).join("")+"<button data-out>Çıkış</button>";
+  const T={ana:["🏠","Ana Sayfa"],isler:["🔧","İşler"],musteri:["🏢","Müşteriler"],...(money()&&{odeme:["💰","Ödemeler"]})};
+  $("#nav").hidden=false;
+  $("#nav").innerHTML=Object.entries(T).map(([k,[i,t]])=>`<button data-tab="${k}" ${k===tab?'aria-current="page"':""}><i>${i}</i>${t}</button>`).join("")+"<button data-out><i>🚪</i>Çıkış</button>";
   $("#view").innerHTML=views[tab]();
 }
+function pay(m){$("#sheet").innerHTML=`<form data-f="odeme" data-m="${m}"><b>${esc(name(m))}: ödeme alındı mı?</b>${money()?`<small>Toplam borç: ${tl(debt(m))}</small>`:""}${inp("tutar","Alınan tutar (TL)",money()&&debt(m)>0?debt(m):"","number")}<button class="p" value="Nakit">💵 Nakit aldım</button><button class="p" value="Havale">🏦 Havale geldi</button><button type="button" data-close>Sonra ödeyecek / kapat</button></form>`}
 onAuthStateChanged(auth,async user=>{
-  stops.forEach(s=>s());stops=[];D={};me=null;tab="bakim";$("#nav").innerHTML="";
+  stops.forEach(s=>s());stops=[];D={};me=null;tab="ana";$("#nav").innerHTML="";$("#nav").hidden=true;$("#sheet").innerHTML="";
   if(!user){say("");$("#view").innerHTML=`<form data-f="login">${inp("e","E-posta","","email","required")}${inp("s","Şifre","","password","required")}<button class="p">Giriş yap</button><button value="kayit">Kayıt ol (yeni çalışan)</button><small>Kayıt için e-postanızı yazın, en az 6 karakterli yeni bir şifre belirleyin. Gmail şifrenizi kullanmayın.</small></form>`;return}
   try{
     if(user.email===OWNER)me={ad:"Erdoğan Osmanoğlu",rol:"sahip"};
@@ -74,24 +90,28 @@ onAuthStateChanged(auth,async user=>{
 });
 document.addEventListener("click",async e=>{
   const b=e.target.closest("button");if(!b)return;const d=b.dataset;
-  if(d.tab){tab=d.tab;edit=null;render()}
+  if(d.tab){tab=d.tab;edit=null;render();scrollTo(0,0)}
+  else if(d.pay)pay(d.pay);
+  else if("close"in d)$("#sheet").innerHTML="";
+  else if("print"in d)print();
   else if("out"in d)signOut(auth);
-  else if(d.bakim)run(setDoc(doc(db,"bakimlar",d.bakim+"_"+month),stamp({m:d.bakim,ay:month})));
+  else if(d.bakim){const p=run(setDoc(doc(db,"bakimlar",d.bakim+"_"+d.ay),stamp({m:d.bakim,ay:d.ay})));pay(d.bakim);await p}
   else if(d.fix)run(updateDoc(doc(db,"arizalar",d.fix),stamp({bitti:D.arizalar[d.fix].bitti?0:1})));
   else if(d.ok)run(updateDoc(doc(db,"odemeler",d.ok),{onay:true}));
-  else if(d.edit){edit=d.edit;render();scrollTo(0,0)}
+  else if(d.edit){edit=d.edit;tab="musteri";render();scrollTo(0,0)}
   else if(d.open){quote=D.teklifler[d.open].metin;render()}
   else if(d.del){if(!d.sure){d.sure=1;b.textContent="Emin misiniz?"}else run(deleteDoc(doc(db,...d.del.split("/"))))}
   else if("share"in d){try{if(navigator.share)await navigator.share({text:quote});else await navigator.clipboard.writeText(quote)}catch{}}
   else if("backup"in d){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(D,null,1)],{type:"application/json"}));a.download="yedek-"+new Date().toLocaleDateString("sv")+".json";a.click()}
 });
 document.addEventListener("change",e=>{if(e.target.id==="month"&&e.target.value){month=e.target.value;render()}});
+document.addEventListener("input",e=>{if(e.target.id==="ara"){const q=e.target.value.toLocaleLowerCase("tr");document.querySelectorAll(".card").forEach(x=>x.style.display=x.textContent.toLocaleLowerCase("tr").includes(q)?"":"none")}});
 document.addEventListener("submit",async e=>{
   e.preventDefault();const f=e.target,t=f.dataset.f,v=Object.fromEntries(new FormData(f));
   const nu=c=>doc(collection(db,c));let ok=false;
   if(t==="login"){const yeni=e.submitter?.value==="kayit";try{await(yeni?createUserWithEmailAndPassword:signInWithEmailAndPassword)(auth,v.e,v.s)}catch(x){say(!yeni?"E-posta veya şifre hatalı.":x.code==="auth/email-already-in-use"?"Bu e-posta zaten kayıtlı. Giriş yapın.":x.code==="auth/weak-password"?"Şifre en az 6 karakter olmalı.":"Kayıt yapılamadı. E-postayı ve internetinizi kontrol edin.")}return}
   if(t==="ariza")ok=await run(setDoc(nu("arizalar"),stamp({m:v.m,not:v.not,bitti:0,acan:me.ad})));
-  if(t==="odeme"){if(!(+v.tutar>0))return say("Tutar sıfırdan büyük olmalı.");ok=await run(setDoc(nu("odemeler"),stamp({m:v.m,tutar:+v.tutar,onay:own()})));if(ok)say("Ödeme kaydedildi.")}
+  if(t==="odeme"){if(!(+v.tutar>0))return alert("Alınan tutarı yazın.");ok=await run(setDoc(nu("odemeler"),stamp({m:f.dataset.m,tutar:+v.tutar,yol:e.submitter?.value||"Nakit",onay:own()})));if(ok){$("#sheet").innerHTML="";say(own()?"Ödeme kaydedildi.":"Ödeme kaydedildi, onay bekliyor.")}}
   if(t==="rol")ok=await run(updateDoc(doc(db,"users",f.dataset.id),{ad:v.ad,rol:v.rol,tahsilat:!!v.tahsilat}));
   if(t==="musteri"){const ref=edit?doc(db,"musteriler",edit):nu("musteriler");
     ok=await run(setDoc(ref,stamp({ad:v.ad,tel:v.tel,adres:v.adres})));
