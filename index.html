@@ -26,7 +26,7 @@ pre{white-space:pre-wrap;background:var(--card);padding:12px}
 <main><h1>Osmanoğlu Asansör</h1><p id="msg">Yükleniyor…</p><nav id="nav"></nav><div id="view"></div></main>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {getFirestore,collection,doc,getDoc,setDoc,updateDoc,deleteDoc,onSnapshot,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const app=initializeApp({apiKey:"AIzaSyDQ6U-vOKcf2uNnxH-tTKM3_BfiEo2_lGc",authDomain:"osmanoglu-asansor.firebaseapp.com",projectId:"osmanoglu-asansor",storageBucket:"osmanoglu-asansor.firebasestorage.app",messagingSenderId:"44250628428",appId:"1:44250628428:web:209c0bbda29225e7f50fe9"});
 const auth=getAuth(app),db=getFirestore(app),OWNER="osmanogluasansor@gmail.com";
@@ -60,7 +60,7 @@ function render(){
 }
 onAuthStateChanged(auth,async user=>{
   stops.forEach(s=>s());stops=[];D={};me=null;tab="bakim";$("#nav").innerHTML="";
-  if(!user){say("");$("#view").innerHTML=`<form data-f="login">${inp("e","E-posta","","email","required")}${inp("s","Şifre","","password","required")}<button class="p">Giriş yap</button></form>`;return}
+  if(!user){say("");$("#view").innerHTML=`<form data-f="login">${inp("e","E-posta","","email","required")}${inp("s","Şifre","","password","required")}<button class="p">Giriş yap</button><button value="kayit">Kayıt ol (yeni çalışan)</button><small>Kayıt için e-postanızı yazın, en az 6 karakterli yeni bir şifre belirleyin. Gmail şifrenizi kullanmayın.</small></form>`;return}
   try{
     if(user.email===OWNER)me={ad:"Erdoğan Osmanoğlu",rol:"sahip"};
     else{const ref=doc(db,"users",user.uid);let s=await getDoc(ref);
@@ -89,7 +89,7 @@ document.addEventListener("change",e=>{if(e.target.id==="month"&&e.target.value)
 document.addEventListener("submit",async e=>{
   e.preventDefault();const f=e.target,t=f.dataset.f,v=Object.fromEntries(new FormData(f));
   const nu=c=>doc(collection(db,c));let ok=false;
-  if(t==="login"){try{await signInWithEmailAndPassword(auth,v.e,v.s)}catch{say("E-posta veya şifre hatalı.")}return}
+  if(t==="login"){const yeni=e.submitter?.value==="kayit";try{await(yeni?createUserWithEmailAndPassword:signInWithEmailAndPassword)(auth,v.e,v.s)}catch(x){say(!yeni?"E-posta veya şifre hatalı.":x.code==="auth/email-already-in-use"?"Bu e-posta zaten kayıtlı. Giriş yapın.":x.code==="auth/weak-password"?"Şifre en az 6 karakter olmalı.":"Kayıt yapılamadı. E-postayı ve internetinizi kontrol edin.")}return}
   if(t==="ariza")ok=await run(setDoc(nu("arizalar"),stamp({m:v.m,not:v.not,bitti:0,acan:me.ad})));
   if(t==="odeme"){if(!(+v.tutar>0))return say("Tutar sıfırdan büyük olmalı.");ok=await run(setDoc(nu("odemeler"),stamp({m:v.m,tutar:+v.tutar,onay:own()})));if(ok)say("Ödeme kaydedildi.")}
   if(t==="rol")ok=await run(updateDoc(doc(db,"users",f.dataset.id),{ad:v.ad,rol:v.rol,tahsilat:!!v.tahsilat}));
