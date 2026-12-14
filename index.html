@@ -144,23 +144,64 @@ document.addEventListener("submit",async e=>{
     ok=await run(setDoc(nu("teklifler"),stamp({kime:v.kime,metin:quote})))}
   if(ok){document.activeElement?.blur();render()}
 });
-const ITEMS=["Makine dairesi ve motor","Fren sistemi","Halatlar ve kasnaklar","Kapı kilitleri ve kontaklar","Kabin butonları ve aydınlatma","Alarm ve acil haberleşme","Güvenlik (paraşüt) tertibatı","Kuyu dibi temizliği","Kat hizalaması"];
 const add=(c,o)=>run(setDoc(doc(collection(db,c)),o));
 const today=()=>new Date().toLocaleDateString("sv");
 const inMonth=r=>r.zaman&&r.zaman.toDate().toLocaleDateString("sv").startsWith(month);
 function script(src){return new Promise((ok,no)=>{if(document.querySelector(`[src="${src}"]`))return ok();const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>{s.remove();no()};document.head.append(s)})}
 const PDF="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";
 function extra(id){const c=D.musteriler[id];return list("islemler").filter(i=>i.m===id).sort((a,b)=>(b.zaman?.seconds||0)-(a.zaman?.seconds||0)).map(i=>`<small>${esc(i.metin)}, ${esc(i.kim)}, ${when(i)}</small>`).join("")+`<button data-form="${id}" data-tur="Aylık bakım">📝 Kontrol listesi</button> `+(office()&&c?`<button data-qr="${id}">QR kodu</button>`:"")}
-const oldForm=form;
-form=(m,tur,not)=>{oldForm(m,tur,not);const f=$("#sheet form");f.dataset.m=m;f.querySelector("textarea").insertAdjacentHTML("beforebegin",`<fieldset><legend>Kontrol listesi</legend>${ITEMS.map(x=>`<label style="display:block;padding:6px 0"><input type="checkbox" value="${x}"> ${x}</label>`).join("")}</fieldset>`);f.querySelector("[data-print]").insertAdjacentHTML("beforebegin",`<button type="button" class="p" data-imzali>İmzalı PDF paylaş</button><button type="button" data-gonder>WhatsApp’tan yazılı gönder</button>`);script(PDF).catch(()=>{})};
-function report(f){const m=f.dataset.m;return ["OSMANOĞLU ASANSÖR","0532 735 11 17","",name(m),"Tarih: "+new Date().toLocaleString("tr-TR"),"Teknisyen: "+me.ad,"",...[...f.querySelectorAll("fieldset input")].map(i=>(i.checked?"✔ ":"✘ ")+i.value),"","Yapılan işlemler: "+f.querySelector("textarea").value,"İmzalayan: "+f.yetkili.value]}
-function page(f){const c=document.createElement("canvas");c.width=1240;c.height=1754;const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,1240,1754);x.fillStyle="#000";x.font="30px sans-serif";let y=90;
-for(const s of report(f)){let l="";for(const w of s.split(/\s+/)){if(x.measureText(l+w).width>1080){x.fillText(l,80,y);y+=40;l=""}l+=w+" "}x.fillText(l,80,y);y+=40}
-x.drawImage(f.querySelector("canvas"),80,Math.min(y,1480),600,260);return c}
-const log=f=>add("islemler",stamp({m:f.dataset.m,metin:`Kontrol listesi: ${f.querySelectorAll("fieldset :checked").length}/${ITEMS.length} madde`}));
-const csv=rows=>"\ufeff"+rows.map(r=>r.map(v=>{let s=String(v??"");if(/^[=+\-@]/.test(s)&&typeof v!=="number")s="'"+s;return `"${s.replace(/"/g,'""')}"`}).join(";")).join("\r\n");
-const talep=()=>list("bildirimler").map(b=>`<div class="r bad"><div><b>${esc(name(b.m))}</b><small>Müşteri bildirimi: ${esc(b.not)} ${esc(b.tel)}</small></div><button class="p" data-al="${b.id}">Arızaya al</button></div>`).join("");
-const bugun=()=>sorted().filter(c=>c.gun&&c.gun<=+today().slice(8)&&!D.bakimlar?.[c.id+"_"+now()]).map(c=>`<div class="r warn"><div><b>${esc(c.ad)}</b><small>Bakım günü: ayın ${+c.gun}. günü</small></div>${yol(c)}<button class="p" data-bakim="${c.id}" data-ay="${now()}">Bakım yapıldı</button></div>`).join("");
+const SEC=[["1-6","KUYU DİBİ KONTROLÜ","Kuyu dibi temizliği|Kuyu dibi nem|Kuyu dibi stop|Kuyu aydınlatması|Regülatör ağırlığı|Regülatör halat uzaması ve kontağı","123456"],
+["7","KAT KONTROLLERİ","Seviye ayarları|Kabin kapı arası mesafesi|Kapı kat etiketleri|Kapı camı|Diktatör sabitlemesi|Kapı kolu ve çerçeve|Kat kasedi|Kilit|Fiş-priz|Kapı yayı ve diktatör ayarı","ABCDEFGHIK"],
+["8","KABİN KONTROLLERİ","Kabin etiketleri|Fotosel kontrolü|Stop veya kapı açma butonu|Acil aydınlatma|Alarm","ABCDE"],
+["9","KABİN ÜSTÜ KONTROLÜ","Halat bağlantıları|Paraşüt sistemi kontrol|Paten kontrolü|Kabin üstü temizlik|Kabin üstü stop kontrolü|Rayların yağlanması|Sınır kesilerin kontrolü","ABCDEFG"],
+["10","MAKİNE DAİRESİ KONTROLÜ","Etiket kontrolü|Aydınlatma kontrolü|Makine dairesi kapı kilitlemesi|Kaçak akım rölesi (besleme panosu)|Pano kontrolü (termik değer kontrolü)|Regülatör lastiği ve yönü","ABCDEF"],
+["11-A","MAKİNE DAİRELİ İSE","Makine motor yağları kontrolü|Elektro manyetik fren kontrolü","AB"],
+["11-B","MAKİNE DAİRESİZ İSE","Kabin kilit sistemi|Makine bağlantı sistemi|Halat bağlantıları|Regülatör uzaktan kumanda sistemi|Elektro manyetik fren kontrolü","ABCDE"],
+["12","HİDROLİK KONTROLÜ","Hortum donanımı|Piston bağlantıları ve sabitlemesi|Halat bağlantıları ve sabitlemesi|Güvenlik tertibatı|Yukarı yön sınır kesici","ABCDE"]].map(([no,ad,m,k])=>({no,ad,m:m.split("|"),k:no==="1-6"?k.split(""):k.split("")}));
+const LOGO=new Image();LOGO.src="apple-touch-icon.png";
+const hm=()=>new Date().toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"});
+const val=(f,n)=>f.elements[n]?.value||"";
+const mark=(f,i,j)=>val(f,`k${i}_${j}`);
+function sign(cv){const x=cv.getContext("2d");let on=false;const pt=e=>{const b=cv.getBoundingClientRect();return[(e.clientX-b.left)*cv.width/b.width,(e.clientY-b.top)*cv.height/b.height]};
+cv.onpointerdown=e=>{on=true;x.lineWidth=4;x.lineCap="round";cv.setPointerCapture(e.pointerId);x.beginPath();x.moveTo(...pt(e))};cv.onpointermove=e=>{if(on){x.lineTo(...pt(e));x.stroke();cv.dataset.dolu=1}};cv.onpointerup=cv.onpointercancel=()=>on=false}
+form=(m,tur,not)=>{const c=D.musteriler?.[m]||{},old=list("islemler").filter(i=>i.sira).sort((a,b)=>b.sira-a.sira),last=old.find(i=>i.m===m)?.bilgi||{},sira=old.length?+old[0].sira+1:173;
+const F=(n,l,v="",t="text")=>`<label><small>${l}</small><input name="${n}" type="${t}" value="${esc(v)}" style="width:100%"></label>`;
+document.body.classList.add("svc");$("#sheet").innerHTML=`<form data-f="servis"><h2>Teknik servis raporu</h2><small>Bakım makbuzu, ${esc(tur)}</small>
+<select name="tur" aria-label="Arıza veya bakım"><option ${/ar[ıi]za/i.test(tur)?"":"selected"}>Bakım</option><option ${/ar[ıi]za/i.test(tur)?"selected":""}>Arıza</option></select>
+${F("tarih","Tarih",today(),"date")}${F("bas","Başlama saati",hm(),"time")}${F("bit","Bitiş saati","","time")}${F("sira","Sıra no",sira,"number")}
+${F("yer","İşin yeri",c.ad)}${F("adres","Adresi",c.adres)}${F("tel","Tel",c.tel,"tel")}${F("eposta","E-posta",last.eposta,"email")}
+${F("adet","Asansör adedi",last.adet)}${F("tip","Asansör tipi",last.tip)}${F("durak","Durak sayısı",last.durak)}${F("kapasite","Kapasitesi",last.kapasite)}
+${SEC.map((s,i)=>`<details><summary>${s.no} ${s.ad}</summary><button type="button" data-tumu="${i}">Bu bölümün hepsi uygun</button>${s.m.map((x,j)=>`<fieldset style="border:0;border-bottom:1px solid var(--line);padding:8px 0;margin:0"><div>${s.k[j]}. ${x}</div><label style="margin-right:24px"><input type="radio" name="k${i}_${j}" value="U"> Uygun</label><label><input type="radio" name="k${i}_${j}" value="X"> Uygun değil</label></fieldset>`).join("")}</details>`).join("")}
+<label><small>Kullanılan malzemeler (her satıra bir tane)</small><textarea name="malzeme" rows="4" style="width:100%"></textarea></label>
+<label><small>Notlar</small><textarea name="not" rows="3" style="width:100%">${esc(not)}</textarea></label>
+${F("servis","Servis yetkilisi",me.ad)}<small>Servis yetkilisi imzası</small><canvas width="600" height="260" data-s="s"></canvas>
+${F("yetkili","Müşteri yetkilisi")}<small>Müşteri imzası</small><canvas width="600" height="260" data-s="m"></canvas>
+<button type="button" data-imzaSil>İmzaları sil</button><button type="button" class="p" data-imzali>İmzalı PDF paylaş</button><button type="button" data-gonder>WhatsApp’tan yazılı gönder</button><button type="button" data-close>Kapat</button></form>`;
+const f=$("#sheet form");f.dataset.m=m;f.querySelectorAll("canvas").forEach(sign);script(PDF).catch(()=>{})};
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b?.form)return;const f=b.form;
+if("tumu"in b.dataset)SEC[b.dataset.tumu].m.forEach((x,j)=>f.querySelector(`[name="k${b.dataset.tumu}_${j}"][value="U"]`).checked=true);
+if(b.hasAttribute("data-imzasil"))f.querySelectorAll("canvas").forEach(c=>{c.getContext("2d").clearRect(0,0,c.width,c.height);delete c.dataset.dolu})});
+const bad=f=>SEC.flatMap((s,i)=>s.m.map((x,j)=>mark(f,i,j)==="X"?`${s.no} ${x}`:"").filter(Boolean));
+function report(f){const done=SEC.flatMap((s,i)=>s.m.map((x,j)=>mark(f,i,j)?`${mark(f,i,j)==="U"?"✔":"✘"} ${x}`:"").filter(Boolean));
+return ["OSMANOĞLU ASANSÖR","0532 735 11 17","",`Teknik servis raporu No: ${val(f,"sira")} (${val(f,"tur")})`,val(f,"yer"),`Tarih: ${trd(val(f,"tarih"))} ${val(f,"bas")} - ${val(f,"bit")}`,"",...done,"","Malzemeler: "+val(f,"malzeme"),"Notlar: "+val(f,"not"),"Servis yetkilisi: "+val(f,"servis"),"Müşteri yetkilisi: "+val(f,"yetkili"),"","IBAN: TR85 0015 7000 0000 0097 9738 26","Hesap sahibi: Erdoğan Osmanoğlu"]}
+function page(f){const c=document.createElement("canvas");c.width=1654;c.height=2339;const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,1654,2339);x.strokeStyle="#000";x.lineWidth=2;
+const T=(s,X,Y,w=700,size=21,o={})=>{x.fillStyle=o.col||"#000";x.font=`${o.b?"bold ":""}${size}px serif`;x.textAlign=o.c?"center":"left";x.fillText(String(s),o.c?X+w/2:X+8,Y,w-12)};
+const box=(X,Y,w,h,fill)=>{if(fill){x.fillStyle=fill;x.fillRect(X,Y,w,h)}x.strokeRect(X,Y,w,h)};
+T("TEKNİK SERVİS RAPORU",427,70,800,42,{b:1,c:1});T("BAKIM MAKBUZU",1230,80,360,30,{b:1,c:1});box(60,100,1534,230);
+x.fillStyle="#000";x.fillRect(80,120,690,100);if(LOGO.complete&&LOGO.naturalWidth)x.drawImage(LOGO,90,125,90,90);T("OSMANOĞLU ASANSÖR",185,185,570,46,{b:1,col:"#d4af37"});
+T("ERDOĞAN OSMANOĞLU",80,250,690,25,{b:1,c:1});T("Gürpınar Mah. Öykü Sk. İnşaat No: 4/1 İç Kapı No: 2 Beylikdüzü / İSTANBUL",80,282,690,21,{c:1});T("IBAN: TR85 0015 7000 0000 0097 9738 26",80,312,690,23,{b:1,c:1});
+T("Arıza   Bakım",850,180,240,27,{c:1});[["Arıza",910],["Bakım",1000]].forEach(([n,X])=>{box(X,195,28,28);if(val(f,"tur")===n)T("X",X,219,28,28,{b:1,c:1})});
+[["Tarih",trd(val(f,"tarih"))],["Başlama Saati",val(f,"bas")],["Bitiş Saati",val(f,"bit")],["Sıra No",val(f,"sira").padStart(4,"0")]].forEach(([l,v],i)=>{T(l+" :",1180,145+i*52,200,25);T(v,1370,145+i*52,210,i===3?38:25,{col:i===3?"#c33":"#000"})});
+[["İŞİN YERİ","yer","ASANSÖR ADEDİ","adet"],["ADRESİ","adres","ASANSÖR TİPİ","tip"],["TEL","tel","DURAK SAYISI","durak"],["E-POSTA","eposta","KAPASİTESİ","kapasite"]].forEach(([a,p,b,q],i)=>{const Y=350+i*44;box(60,Y,190,44);box(250,Y,700,44);box(950,Y,360,44);box(1310,Y,284,44);T(a,60,Y+31,190,25,{b:1});T(val(f,p),250,Y+30,700);T(b,950,Y+31,360,25,{b:1});T(val(f,q),1310,Y+30,284)});
+const H=40,head=(X,Y,no,ad,cols=true)=>{box(X,Y,767,H,"#111");T(no,X,Y+28,50,19,{col:"#fff"});T(ad,X+45,Y+28,560,22,{b:1,col:"#fff"});if(cols){T("UYGUN",X+607,Y+27,80,17,{b:1,c:1,col:"#fff"});T("U.DEĞİL",X+687,Y+27,80,17,{b:1,c:1,col:"#fff"})}};
+const sec=(X,Y,i)=>{const s=SEC[i];if(i){head(X,Y,s.no,s.ad,i!==1&&i!==2);Y+=H}else{head(X,Y,"",s.ad);Y+=H}s.m.forEach((m,j)=>{box(X,Y,45,H);box(X+45,Y,562,H);box(X+607,Y,80,H);box(X+687,Y,80,H);T(s.k[j],X,Y+28,45,19,{c:1});T(m.toLocaleUpperCase("tr"),X+45,Y+28,562,20);const v=mark(f,i,j);if(v)T(v==="U"?"✔":"X",X+(v==="U"?607:687),Y+30,80,28,{b:1,c:1});Y+=H});return Y};
+let y=sec(60,540,0);head(60,y,"","KUYU BOYU KONTROLÜ");y=sec(60,y+H,1);y=sec(60,y,2);head(60,y,"","KULLANILAN MALZEMELER",false);y+=H;
+const mal=val(f,"malzeme").split("\n").filter(s=>s.trim());for(let i=0;i<Math.max(8,mal.length)&&y<2100;i++){box(60,y,767,H);T(mal[i]||"",60,y+28,767);y+=H}
+box(60,y,767,2180-y);T("NOTLAR : "+val(f,"not").slice(0,90),60,y+30,767);T(val(f,"not").slice(90,190),60,y+62,767);T(val(f,"not").slice(190,290),60,y+94,767);
+let r=540;for(let i=3;i<8;i++)r=sec(827,r,i);
+[["SERVİS YETKİLİSİ","servis","s",827],["MÜŞTERİ YETKİLİSİ","yetkili","m",1210]].forEach(([l,n,k,X])=>{box(X,r,384,60,"#111");T(l,X,r+39,384,22,{b:1,c:1,col:"#fff"});box(X,r+60,384,50);T(val(f,n),X,r+93,384,22,{c:1});box(X,r+110,384,2180-r-110);x.drawImage(f.querySelector(`[data-s="${k}"]`),X+10,r+115,364,Math.max(60,2180-r-120))});
+T("Servis Azami Tamir Süresi 15 (Onbeş) İş Günüdür",60,2225,767);box(827,2195,767,45);T("X ile işaretli olan maddelerin yaptırılması zorunludur.",880,2225,710);T("IBAN: TR85 0015 7000 0000 0097 9738 26   Hesap sahibi: Erdoğan Osmanoğlu",60,2285,1534,28,{b:1,c:1});return c}
+const log=f=>add("islemler",stamp({m:f.dataset.m,sira:+val(f,"sira")||0,bilgi:{eposta:val(f,"eposta"),adet:val(f,"adet"),tip:val(f,"tip"),durak:val(f,"durak"),kapasite:val(f,"kapasite")},metin:`Servis raporu ${val(f,"sira")}${bad(f).length?", uygun değil: "+bad(f).join("; "):""}`}));
 const oAna=views.ana;
 views.ana=()=>{const t=talep(),b=bugun();return oAna().replace('<div class="g">',()=>(t?"<h3>Gelen arıza bildirimleri</h3>"+t:"")+(b?"<h3>Bugünün bakımları</h3>"+b:"")+'<div class="g">').replace('</div>',`</div>`).replace(tile("musteri","🏢","Müşteriler"),tile("musteri","🏢","Müşteriler")+tile("yonetim","📦",money()?"Stok ve rapor":"Parça"))};
 const oMus=views.musteri;
